@@ -1,6 +1,6 @@
 """Offline English to simplified Chinese headlines via Argos / OPUS-MT."""
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from zipfile import ZipFile
 import hashlib
 import json
@@ -19,7 +19,9 @@ def model_folder():
         CACHE.mkdir(exist_ok=True, parents=True)
         archive = CACHE/(PACKAGE+'.zip')
         try:
-            with urlopen('https://argos-net.com/v1/'+PACKAGE+'.argosmodel',timeout=45) as r:
+            req = Request('https://argos-net.com/v1/'+PACKAGE+'.argosmodel',
+                          headers={'User-Agent':'DailyPress/1.0 (+https://jiangzzzzzzzzzq.github.io/daily-news/)'})
+            with urlopen(req,timeout=45) as r:
                 payload = r.read(80000000)
             if hashlib.sha256(payload).hexdigest()!=CHECKSUM:
                 raise ValueError('unexpected translation model')
