@@ -2,8 +2,7 @@
 const $ = id => document.getElementById(id);
 import {sources,topics,beijing,localDay,safe,tags,feeds,read,parseFeed,merge} from './live.js?v=2';
 const marks={wsj:'WSJ',bbc:'BBC',cns:'CNS',it:'IT',sfinance:'财',ssport:'体'};
-for(const [id,name] of Object.entries(sources)) $('media').add(new Option(name,id));
-let model, selected='', offset=0, showingSaved=false, limit=20, saved=[], day=localDay();
+let model, selected='', media='', offset=0, showingSaved=false, limit=20, saved=[], day=localDay();
 const pressed = (el,yes) => el.setAttribute('aria-pressed',String(yes));
 const key = 'daily-press-bookmarks-v1';
 function theme(dark){
@@ -71,6 +70,30 @@ function story(item,card=false){
   }
   return el;
 }
+function makeFilters(container, options, choose){
+  const buttons=new Map();
+  for(const [id,name] of Object.entries(options)){
+    const btn=element('button','',name);
+    btn.dataset.id=id;
+    btn.setAttribute('aria-controls',container==='filters'?'media list':'list');
+    const counter=element('small');
+    btn.append(counter);
+    btn.onclick=()=>{choose(id);limit=20;render()};
+    $(container).append(btn);
+    buttons.set(id,{btn,counter});
+  }
+  return (current,counts)=>{
+    for(const [id,{btn,counter}] of buttons){
+      const count=counts.get(id)||0;
+      btn.hidden=container==='media' && id!=='' && id!==current && !count;
+      pressed(btn,id===current);
+      counter.textContent=String(count);
+    }
+  };
+}
+const showTopics=makeFilters('filters',topics,id=>{selected=id;media=''});
+const showMedia=makeFilters('media',{'':'全部媒体',...sources},id=>{media=id});
+
 function render(){
   day=localDay();
   const date=localDay(offset);
@@ -87,18 +110,22 @@ function render(){
   $('featured').replaceChildren(...top.map(i=>story(i,true)));
   $('featured').hidden=!top.length;
   const term=$('search').value.trim().toLowerCase();
-  const media=$('media').value;
-  const matches=all.filter(i=>(!media||media===i.src)&&i.title.toLowerCase().includes(term));
-  const groups=new Map(matches.map(i=>[i,tags(i)]));
-  $('filters').replaceChildren();
-  for(const [id,name] of Object.entries(topics)){
-    const btn=element('button','',name);
-    btn.append(element('small','',String(matches.filter(i=>!id||groups.get(i).includes(id)).length)));
-    pressed(btn,selected===id);
-    btn.onclick=()=>{selected=id;limit=20;render()};
-    $('filters').append(btn);
+  const matches=all.filter(i=>i.title.toLowerCase().includes(term));
+  const topicCounts=new Map([['',matches.length]]);
+  const mediaCounts=new Map();
+  const inTopic=[];
+  for(const item of matches){
+    const kinds=tags(item);
+    for(const kind of kinds)topicCounts.set(kind,(topicCounts.get(kind)||0)+1);
+    if(selected&&!kinds.includes(selected))continue;
+    inTopic.push(item);
+    mediaCounts.set(item.src,(mediaCounts.get(item.src)||0)+1);
   }
-  const filtered=matches.filter(i=>!selected||groups.get(i).includes(selected));
+  mediaCounts.set('',inTopic.length);
+  if(!term&&!mediaCounts.has(media))media='';
+  showTopics(selected,topicCounts);
+  showMedia(media,mediaCounts);
+  const filtered=media?inTopic.filter(i=>i.src===media):inTopic;
   const list=$('list');
   list.replaceChildren(...filtered.slice(0,limit).map(i=>story(i)));
   if(!filtered.length){
@@ -108,12 +135,11 @@ function render(){
   $('more').hidden=limit>=filtered.length;
 }
 function reset(){
-  limit=20; selected=''; $('media').value=''; $('search').value='';render();
+  limit=20; selected=''; media=''; $('search').value='';render();
 }
 $('today').onclick=()=>{offset=0;reset()};
 $('yesterday').onclick=()=>{offset=1;reset()};
 $('saved').onclick=()=>{showingSaved=!showingSaved;reset()};
-$('media').onchange=()=>{limit=20;render()};
 $('search').oninput=()=>{limit=20;render()};
 $('more').onclick=()=>{limit+=20;render()};
 let lastCheck=0, snapshot, direct=[], lastSignature='';

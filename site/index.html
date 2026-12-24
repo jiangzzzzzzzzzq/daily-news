@@ -6,8 +6,8 @@
 <meta name="description" content="今日阅报，按北京时间汇集华尔街日报、BBC 中文、IT之家、新浪财经、新浪体育和中国新闻网的最新报道。">
 <title>今日阅报 · 每日新闻速览</title>
 <link rel="icon" href="press.svg">
-<link rel="stylesheet" href="style.css?v=2">
-<script type="module" src="news.js?v=2"></script>
+<link rel="stylesheet" href="style.css?v=3">
+<script type="module" src="news.js?v=3"></script>
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -32,7 +32,7 @@
 <div class="tools"><h2>新闻速递</h2><div id="days"><button id="today" aria-pressed="true">今天</button><button id="yesterday" aria-pressed="false">昨天</button></div>
 <label><svg><use href="#searchIcon"/></svg><input id="search" type="search" placeholder="搜索新闻标题" aria-label="搜索新闻标题"></label></div>
 <div class="filterbar"><nav id="filters" aria-label="新闻分类"></nav>
-<select id="media" aria-label="筛选新闻来源"><option value="">全部来源</option></select></div>
+<nav id="media" aria-label="发布媒体"></nav></div>
 <div id="list" aria-live="polite">正在加载新闻…</div>
 <button id="more" hidden>加载更多 ↓</button>
 </section>

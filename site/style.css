@@ -85,18 +85,21 @@ nav{gap:6px}nav button{padding:6px 11px;font-size:13px;gap:5px}#list{padding:0 1
 #refresh:hover #status{color:var(--red)}
 #refresh:disabled svg{animation:turn 1s linear infinite}
 @keyframes turn{to{transform:rotate(360deg)}}
-.filterbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}
-select{font:inherit;font-size:14px;padding:7px 11px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.filterbar{margin-bottom:16px}
+#media{gap:5px 8px;margin-top:11px;padding:7px;background:var(--paper);border:1px solid var(--line);border-radius:11px}
+#media button{gap:6px;padding:7px 12px;font-size:14px;border:0;border-radius:7px;background:transparent;color:var(--muted)}
+#media button:hover{color:var(--ink);background:var(--light)}
+#media button[aria-pressed=true]{color:var(--red);background:var(--accent);font-weight:600}
+#media small{opacity:1;font-variant-numeric:tabular-nums}
 .topic{font-size:12px;letter-spacing:.5px;color:var(--muted);background:var(--light);border-radius:5px;padding:3px 8px;white-space:nowrap}
 [data-kind=tech]{color:#2f6195;background:#eaf2fc}
 [data-kind=finance]{color:#85531a;background:#fbefdb}
 [data-kind=sports]{color:#206c54;background:#e3f4eb}
 .dark .topic{background:var(--light);color:var(--ink)}
 @media(max-width:720px){
-.filterbar{display:block;position:relative}
-#media{position:absolute;right:0;top:-53px;font-size:13px;height:39px;max-width:38%;padding:0 6px}
-.tools label{width:60%;margin:0 40% 0 0}
-.filterbar nav{display:grid;grid-template-columns:repeat(4,1fr)}
+#media{gap:3px 4px;margin-top:9px;padding:6px}
+#media button{padding:8px 9px;gap:5px;font-size:13px}
+#filters{display:grid;grid-template-columns:repeat(4,1fr)}
 nav button{padding:7px 2px;gap:4px}
 .row{grid-template-columns:auto auto 1fr}.row a{grid-column:span 3}.row .topic{grid-area:1/3;justify-self:start;font-size:11px;padding:1px 5px}
 #refresh{gap:3px}#refresh svg{width:14px}
