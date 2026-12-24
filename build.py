@@ -6,13 +6,19 @@ from html import unescape
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+from translate_titles import enrich
 import json
 import re
 import xml.etree.ElementTree as ET
 
 BJ = timezone(timedelta(hours=8))
 BASE = 'https://jiangzzzzzzzzzq.github.io/daily-news/'
+BBC_EN = {
+    'bbc_tech':'news/technology', 'bbc_money':'news/business',
+    'bbc_sport':'sport', 'bbc_world':'news/world',
+}
 URLS = {
+    **{key:'https://feeds.bbci.co.uk/'+path+'/rss.xml' for key,path in BBC_EN.items()},
     'wsj': 'https://news.google.com/rss/search?q=site:cn.wsj.com%20when:2d&hl=zh-CN&gl=CN&ceid=CN:zh-Hans',
     'english': 'https://feeds.content.dowjones.io/public/rss/RSSWorldNews',
     'bbc': 'https://feeds.bbci.co.uk/zhongwen/trad/rss.xml',
@@ -27,13 +33,14 @@ URLS = {
     'previous': BASE + 'data.json?t=' + str(int(datetime.now(BJ).timestamp()//60)),
 }
 DOMAINS = {'wsj': ('news.google.com','www.wsj.com','wsj.com','cn.wsj.com'),
-           'bbc': ('www.bbc.com','www.bbc.co.uk'),
+           'bbc': ('www.bbc.com','www.bbc.co.uk'), 'bbcen': ('www.bbc.com','www.bbc.co.uk'),
            'sfinance': ('finance.sina.com.cn',), 'ssport': ('sports.sina.com.cn',),
            'it': ('www.ithome.com','ithome.com'),
            'cns': ('www.chinanews.com.cn','www.chinanews.com')}
 
-CHANNELS = {'english':'wsj', 'tech':'wsj', 'finance':'cns', 'sports':'cns'}
-TOPICS = {'it':'tech', 'tech':'tech', 'sfinance':'finance', 'ssport':'sports',
+CHANNELS = {**dict.fromkeys(BBC_EN,'bbcen'), 'english':'wsj', 'tech':'wsj', 'finance':'cns', 'sports':'cns'}
+TOPICS = {'bbc_tech':'tech', 'bbc_money':'finance', 'bbc_sport':'sports',
+          'it':'tech', 'tech':'tech', 'sfinance':'finance', 'ssport':'sports',
           'finance':'finance', 'sports':'sports'}
 
 def get(key):
@@ -61,6 +68,8 @@ def rss(raw, name, simplified):
                 if item.find('source') is None or urlsplit(item.find('source').get('url','')).hostname != 'cn.wsj.com':
                     continue
                 title = re.sub(r' - (华尔街日报.*|The Wall Street Journal.*)$','',title)
+            elif name in BBC_EN:
+                link = link.split('?')[0]
             elif name == 'bbc':
                 link = link.split('?')[0]
                 simple = link.removesuffix('/trad') + '/simp'
@@ -104,7 +113,7 @@ def build(raw, now):
     simple = {url:clean(t) for url,t in re.findall(
         r'<a\b[^>]*href="(https://www.bbc.com/zhongwen/articles/[\w-]+/simp)"[^>]*>(.*?)</a>',raw['simp'],re.S) if clean(t)}
     fresh, unavailable = [], []
-    for key in ['wsj','bbc','it','sfinance','ssport','sports','finance','cns','english','tech']:
+    for key in ['wsj','bbc',*BBC_EN,'it','sfinance','ssport','sports','finance','cns','english','tech']:
         try:
             results = list(sina(raw[key],key) if key in ('sfinance','ssport') else rss(raw[key],key,simple))
         except (ET.ParseError,json.JSONDecodeError,KeyError,TypeError,AttributeError):
@@ -137,6 +146,7 @@ def build(raw, now):
         seen.update((key,url_key))
         items.append(row)
     items.sort(key=lambda x:(x['date'],x['time']),reverse=True)
+    enrich(items,old)
     return dict(updated=now.isoformat(timespec='seconds'), items=items, unavailable=unavailable)
 
 if __name__=='__main__':

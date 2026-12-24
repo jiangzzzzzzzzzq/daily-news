@@ -1,12 +1,12 @@
 // Direct feeds explicitly allow cross-origin reads. No third-party proxy or credentials.
 export const sources = {
-  wsj:'华尔街日报', bbc:'BBC 中文', it:'IT之家', sfinance:'新浪财经',
+  wsj:'华尔街日报', bbc:'BBC 中文', bbcen:'BBC 英文', it:'IT之家', sfinance:'新浪财经',
   ssport:'新浪体育', cns:'中国新闻网'
 };
 export const topics = {'':'全部', tech:'科技', finance:'金融', sports:'体育'};
 const hosts = {
   wsj:['news.google.com','www.wsj.com','cn.wsj.com','wsj.com'],
-  bbc:['www.bbc.com','www.bbc.co.uk'], cns:['www.chinanews.com.cn','www.chinanews.com'],
+  bbc:['www.bbc.com','www.bbc.co.uk'], bbcen:['www.bbc.com','www.bbc.co.uk'], cns:['www.chinanews.com.cn','www.chinanews.com'],
   it:['www.ithome.com','ithome.com'], sfinance:['finance.sina.com.cn'], ssport:['sports.sina.com.cn']
 };
 const cns = 'https://www.chinanews.com.cn/rss/';
@@ -32,7 +32,7 @@ export function safe(item){
 export function tags(item){
   const result=new Set();
   if(item.topic && Object.hasOwn(topics,item.topic)) result.add(item.topic);
-  const title=item.title;
+  const title=item.title+' '+(item.zh||'');
   if(/人工智能|芯片|晶片|软件|编程|机器人|量子|航天|半导体|英伟达|谷歌|苹果公司|大模型|算力|科学发现|科技|\b(AI|GPU|OpenAI|ChatGPT|SpaceX)\b/i.test(title)) result.add('tech');
   if(/金融|财经|利率|央行|美联储|股市|[AH美港]股|股价|纳指|沪指|期货|国债|基金|证券|融资|汇率|银行|黄金|货币|投资|通胀|上市公司|美债|\bIPO\b/i.test(title)) result.add('finance');
   if(/体育|世界杯|足球|篮球|乒乓|羽毛球|网球|奥运|中超|英超|欧冠|锦标赛|联赛|常规赛|季后赛|运动员|马拉松|\b(NBA|CBA|FIFA)\b/i.test(title)) result.add('sports');

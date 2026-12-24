@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
-import {sources,topics,beijing,localDay,safe,tags,feeds,read,parseFeed,merge} from './live.js?v=2';
-const marks={wsj:'WSJ',bbc:'BBC',cns:'CNS',it:'IT',sfinance:'财',ssport:'体'};
+import {sources,topics,beijing,localDay,safe,tags,feeds,read,parseFeed,merge} from './live.js?v=4';
+const marks={wsj:'WSJ',bbc:'BBC',bbcen:'BBC',cns:'CNS',it:'IT',sfinance:'财',ssport:'体'};
 let model, selected='', media='', offset=0, showingSaved=false, limit=20, saved=[], day=localDay();
 const pressed = (el,yes) => el.setAttribute('aria-pressed',String(yes));
 const key = 'daily-press-bookmarks-v1';
@@ -32,9 +32,24 @@ function source(id){
   el.prepend(badge);
   return el;
 }
+const originals=new Set();
+function googleLink(text,article=false){
+  const params=new URLSearchParams({sl:'en',tl:'zh-CN'});
+  params.set(article?'u':'text',text);
+  const a=element('a','external',article?'翻译全文 ↗':'翻译标题 ↗');
+  a.href='https://translate.google.com/'+(article?'translate':'')+'?'+params;
+  a.target='_blank';
+  a.rel='noopener noreferrer';
+  a.title=article?'使用 Google 翻译打开 BBC 原文':'使用 Google 翻译查看中文标题';
+  return a;
+}
 function story(item,card=false){
   const el=element('article',card?'card':'row');
-  const link=element('a','',item.title);
+  const translated=typeof item.zh==='string'&&item.zh.trim();
+  const english=item.src==='bbcen'||(item.src==='wsj'&&!/[\u4e00-\u9fff]/.test(item.title));
+  const headline=element('span','',translated&&!originals.has(item.url)?translated:item.title);
+  const link=element('a','headline');
+  link.append(headline);
   link.href=item.url;
   link.target='_blank';
   link.rel='noopener noreferrer';
@@ -43,7 +58,7 @@ function story(item,card=false){
   const active=saved.some(i=>i.url===item.url);
   pressed(btn,active);
   btn.title=active?'取消收藏':'收藏报道';
-  btn.setAttribute('aria-label',btn.title+'，'+item.title);
+  btn.setAttribute('aria-label',btn.title+'，'+headline.textContent);
   btn.onclick=()=>{
     saved=active?saved.filter(i=>i.url!==item.url):[item,...saved];
     render();
@@ -56,7 +71,7 @@ function story(item,card=false){
   time.title=item.date+' '+(item.time||'来源仅提供日期');
   if(card){
     const image=element('img','art');
-    image.src=({it:'it',bbc:'bbc',wsj:'wsj',cns:'cns'})[item.src]+'.svg';
+    image.src=({it:'it',bbc:'bbc',bbcen:'bbc',wsj:'wsj',cns:'cns'})[item.src]+'.svg';
     image.alt='';
     const meta=element('div','meta');
     meta.append(source(item.src),time);
@@ -66,7 +81,31 @@ function story(item,card=false){
     const category=selected||tags(item)[0]||'';
     const label=element('span','topic',topics[category]&&category?topics[category]:'综合');
     label.dataset.kind=category;
-    el.append(time,source(item.src),label,link,btn);
+    const text=element('div','story-text');
+    text.append(link);
+    if(english){
+      const tools=element('div','translation');
+      if(translated){
+        const note=element('span'),toggle=element('button');
+        function display(original){
+          headline.textContent=original?item.title:translated;
+          headline.lang=original?'en':'zh-CN';
+          note.textContent=original?'英文原标题':item.translator==='edited'?'中文译文':'机器翻译';
+          toggle.textContent=original?'译为中文':'查看英文';
+          btn.setAttribute('aria-label',btn.title+'，'+headline.textContent);
+        }
+        display(originals.has(item.url));
+        toggle.onclick=()=>{
+          if(originals.has(item.url))originals.delete(item.url);
+          else originals.add(item.url);
+          display(originals.has(item.url));
+        };
+        tools.append(note,toggle);
+      }else tools.append(googleLink(item.title));
+      if(item.src==='bbcen')tools.append(googleLink(item.url,true));
+      text.append(tools);
+    }
+    el.append(time,source(item.src),label,text,btn);
   }
   return el;
 }
@@ -104,13 +143,13 @@ function render(){
   pressed($('yesterday'),offset);
   pressed($('saved'),showingSaved);
   const all=showingSaved?saved:(model?.items||[]).filter(i=>i.date===date);
-  const top=showingSaved?[]:['wsj','bbc','it','cns'].map(id=>
+  const top=showingSaved?[]:['wsj',all.some(i=>i.src==='bbc')?'bbc':'bbcen','it','cns'].map(id=>
     all.find(i=>i.src===id && /[\u4E00-\u9FFF]/.test(i.title))||all.find(i=>i.src===id)
   ).filter(Boolean).slice(0,3);
   $('featured').replaceChildren(...top.map(i=>story(i,true)));
   $('featured').hidden=!top.length;
   const term=$('search').value.trim().toLowerCase();
-  const matches=all.filter(i=>i.title.toLowerCase().includes(term));
+  const matches=all.filter(i=>(i.title+' '+(i.zh||'')).toLowerCase().includes(term));
   const topicCounts=new Map([['',matches.length]]);
   const mediaCounts=new Map();
   const inTopic=[];
