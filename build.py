@@ -85,6 +85,13 @@ def sina(raw, key):
 def valid(row, days, now):
     try:
         parts = urlsplit(row['url'])
+        # The rolling sports feed also promotes old betting columns with fresh timestamps.
+        if row['src']=='ssport':
+            if parts.path.startswith('/l/') or re.search(r'盘口|荐彩|稳胆|赔率推荐|扫码看',row['title']):
+                return False
+            dated = re.search(r'/(\d{4}-\d\d-\d\d)/',parts.path)
+            if dated and dated[1]!=row['date']:
+                return False
         return (row['date'] in days and parts.scheme=='https' and parts.netloc in DOMAINS[row['src']]
                 and '中华网' not in row['title'] and 3 <= len(row['title']) <= 300 and len(row['url']) < 2500
                 and re.fullmatch(r'(\d\d:\d\d)?',row['time'])
