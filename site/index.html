@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="今日阅报，按北京时间汇集华尔街日报、BBC 中文、中华网和中国新闻网的最新报道。">
+<meta name="description" content="今日阅报，按北京时间汇集华尔街日报、BBC 中文、IT之家、新浪财经、新浪体育和中国新闻网的最新报道。">
 <title>今日阅报 · 每日新闻速览</title>
 <link rel="icon" href="press.svg">
-<link rel="stylesheet" href="style.css">
-<script defer src="news.js"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script type="module" src="news.js?v=2"></script>
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -20,7 +20,7 @@
 </svg>
 <header><div class="wrap bar">
 <a class="brand" href="./"><img src="press.svg" width="36" height="36" alt="">今日阅报<span>DAILY PRESS</span></a>
-<span id="status" role="status">正在更新</span>
+<button id="refresh" aria-label="立即检查更新"><span id="status" aria-live="polite">正在更新</span><svg viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3"/></svg></button>
 <button id="saved" aria-pressed="false" title="我的收藏"><svg><use href="#bookmark"/></svg><span>我的收藏</span></button>
 <button id="theme" aria-label="切换深色模式"><svg><use href="#moon"/></svg></button>
 </div></header>
@@ -31,11 +31,12 @@
 <section id="latest">
 <div class="tools"><h2>新闻速递</h2><div id="days"><button id="today" aria-pressed="true">今天</button><button id="yesterday" aria-pressed="false">昨天</button></div>
 <label><svg><use href="#searchIcon"/></svg><input id="search" type="search" placeholder="搜索新闻标题" aria-label="搜索新闻标题"></label></div>
-<nav id="filters" aria-label="筛选新闻来源"></nav>
+<div class="filterbar"><nav id="filters" aria-label="新闻分类"></nav>
+<select id="media" aria-label="筛选新闻来源"><option value="">全部来源</option></select></div>
 <div id="list" aria-live="polite">正在加载新闻…</div>
 <button id="more" hidden>加载更多 ↓</button>
 </section>
 <noscript>请开启 JavaScript 以查看新闻。</noscript>
 </main>
-<footer class="wrap"><b>今日阅报</b><div>时间均为北京时间 · 每半小时检查更新 · 收藏仅保存在当前浏览器</div><div>标题链接至媒体原文，部分报道需订阅。华尔街日报中文标题经 Google 新闻收录。</div><div class="sources"><a href="https://cn.wsj.com/">华尔街日报</a><a href="https://www.bbc.com/zhongwen/simp">BBC 中文</a><a href="https://news.china.com/">中华网</a><a href="https://www.chinanews.com.cn/">中国新闻网</a></div></footer>
+<footer class="wrap"><b>今日阅报</b><div>时间均为北京时间 · 前台每分钟检查更新 · 后台每 5 分钟计划抓取 · 收藏仅保存在当前浏览器</div><div>标题链接至媒体原文，部分报道需订阅。华尔街日报中文标题经 Google 新闻收录。</div><div class="sources"><a href="https://cn.wsj.com/">华尔街日报</a><a href="https://www.bbc.com/zhongwen/simp">BBC 中文</a><a href="https://www.ithome.com/">IT之家</a><a href="https://finance.sina.com.cn/">新浪财经</a><a href="https://sports.sina.com.cn/">新浪体育</a><a href="https://www.chinanews.com.cn/">中国新闻网</a></div></footer>
 </body></html>

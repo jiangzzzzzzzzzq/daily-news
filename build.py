@@ -17,14 +17,24 @@ URLS = {
     'english': 'https://feeds.content.dowjones.io/public/rss/RSSWorldNews',
     'bbc': 'https://feeds.bbci.co.uk/zhongwen/trad/rss.xml',
     'simp': 'https://www.bbc.com/zhongwen/simp',
-    'cn': 'https://news.china.com/domestic/',
-    'world': 'https://news.china.com/international/',
+    'it': 'https://www.ithome.com/rss/',
+    'tech': 'https://feeds.content.dowjones.io/public/rss/RSSWSJD',
+    'sfinance': 'https://feed.mix.sina.com.cn/api/roll/get?pageid=153&lid=2516&num=40&page=1',
+    'ssport': 'https://feed.mix.sina.com.cn/api/roll/get?pageid=153&lid=2512&num=20&page=1',
     'cns': 'https://www.chinanews.com.cn/rss/scroll-news.xml',
-    'previous': BASE + 'data.json',
+    'finance': 'https://www.chinanews.com.cn/rss/finance.xml',
+    'sports': 'https://www.chinanews.com.cn/rss/sports.xml',
+    'previous': BASE + 'data.json?t=' + str(int(datetime.now(BJ).timestamp()//60)),
 }
 DOMAINS = {'wsj': ('news.google.com','www.wsj.com','wsj.com','cn.wsj.com'),
-           'bbc': ('www.bbc.com','www.bbc.co.uk'), 'cn': ('news.china.com',),
+           'bbc': ('www.bbc.com','www.bbc.co.uk'),
+           'sfinance': ('finance.sina.com.cn',), 'ssport': ('sports.sina.com.cn',),
+           'it': ('www.ithome.com','ithome.com'),
            'cns': ('www.chinanews.com.cn','www.chinanews.com')}
+
+CHANNELS = {'english':'wsj', 'tech':'wsj', 'finance':'cns', 'sports':'cns'}
+TOPICS = {'it':'tech', 'tech':'tech', 'sfinance':'finance', 'ssport':'sports',
+          'finance':'finance', 'sports':'sports'}
 
 def get(key):
     for attempt in range(2 if key != 'previous' else 1):
@@ -56,23 +66,27 @@ def rss(raw, name, simplified):
                 simple = link.removesuffix('/trad') + '/simp'
                 if simple in simplified:
                     link, title = simple, simplified[simple]
-            yield dict(src='wsj' if name=='english' else name, title=title, url=link,
+            yield dict(src=CHANNELS.get(name,name), title=title, url=link, topic=TOPICS.get(name,''),
                        date=when.strftime('%Y-%m-%d'), time=when.strftime('%H:%M'))
         except (TypeError, ValueError, AttributeError):
             continue
 
-def china(raw):
-    for li in re.findall(r'<li\b[^>]*>(.*?)</li>', raw, re.S):
-        headline = re.search(r'class="item_title"[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>',li,re.S)
-        day = re.search(r'class="item_time">(\d{4}-\d\d-\d\d)(?:\s+(\d\d:\d\d))?',li)
-        if headline and day:
-            yield dict(src='cn', title=clean(headline[2]), url=headline[1], date=day[1], time=day[2] or '')
+def sina(raw, key):
+    for entry in json.loads(raw)['result']['data']:
+        try:
+            when = datetime.fromtimestamp(int(entry['ctime']),BJ)
+            if '中华网' in str(entry.get('media_name','')):
+                continue
+            yield dict(src=key, title=clean(entry['title']), url=entry['url'],
+                       topic=TOPICS[key], date=when.strftime('%Y-%m-%d'), time=when.strftime('%H:%M'))
+        except (KeyError,TypeError,ValueError,OverflowError,OSError):
+            continue
 
 def valid(row, days, now):
     try:
         parts = urlsplit(row['url'])
         return (row['date'] in days and parts.scheme=='https' and parts.netloc in DOMAINS[row['src']]
-                and 3 <= len(row['title']) <= 300 and len(row['url']) < 2500
+                and '中华网' not in row['title'] and 3 <= len(row['title']) <= 300 and len(row['url']) < 2500
                 and re.fullmatch(r'(\d\d:\d\d)?',row['time'])
                 and row['date']+' '+row['time'] <= now.strftime('%Y-%m-%d %H:%M'))
     except (KeyError, TypeError, ValueError):
@@ -83,10 +97,10 @@ def build(raw, now):
     simple = {url:clean(t) for url,t in re.findall(
         r'<a\b[^>]*href="(https://www.bbc.com/zhongwen/articles/[\w-]+/simp)"[^>]*>(.*?)</a>',raw['simp'],re.S) if clean(t)}
     fresh, unavailable = [], []
-    for key in ['wsj','bbc','cn','world','cns','english']:
+    for key in ['wsj','bbc','it','sfinance','ssport','sports','finance','cns','english','tech']:
         try:
-            results = list(china(raw[key]) if key in ('cn','world') else rss(raw[key],key,simple))
-        except ET.ParseError:
+            results = list(sina(raw[key],key) if key in ('sfinance','ssport') else rss(raw[key],key,simple))
+        except (ET.ParseError,json.JSONDecodeError,KeyError,TypeError,AttributeError):
             results = []
         rows = [i for i in results if valid(i,days,now)]
         print(key, len(rows), 'recent /',len(results),'parsed')
@@ -107,16 +121,16 @@ def build(raw, now):
     for row in fresh+old:
         if not valid(row,days,now):
             continue
-        if row['src']=='wsj' and row['date'] in zh_days and 'news.google.com/' not in row['url']:
+        if row['src']=='wsj' and row.get('topic')!='tech' and row['date'] in zh_days and 'news.google.com/' not in row['url']:
             continue
         key = row['src']+re.sub(r'\W','',row['title'])
-        url_key = re.sub(r'/(simp|trad)$','',row['url'])
+        url_key = re.sub(r'/(simp|trad)$','',row['url'].split('?')[0])
         if key in seen or url_key in seen:
             continue
         seen.update((key,url_key))
         items.append(row)
     items.sort(key=lambda x:(x['date'],x['time']),reverse=True)
-    return dict(updated=now.isoformat(timespec='minutes'), items=items, unavailable=unavailable)
+    return dict(updated=now.isoformat(timespec='seconds'), items=items, unavailable=unavailable)
 
 if __name__=='__main__':
     with ThreadPoolExecutor(8) as pool:

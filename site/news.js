@@ -1,19 +1,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const sources = {wsj:'华尔街日报',bbc:'BBC 中文',cn:'中华网',cns:'中国新闻网'};
-const marks = {wsj:'WSJ',bbc:'BBC',cn:'中',cns:'CNS'};
-const allowed = ['news.google.com','www.wsj.com','cn.wsj.com','wsj.com','www.bbc.com','www.bbc.co.uk','news.china.com','www.chinanews.com.cn','www.chinanews.com'];
-const localDay = (offset=0) => new Date(Date.now()+28800000-offset*86400000).toISOString().slice(0,10);
+import {sources,topics,beijing,localDay,safe,tags,feeds,read,parseFeed,merge} from './live.js?v=2';
+const marks={wsj:'WSJ',bbc:'BBC',cns:'CNS',it:'IT',sfinance:'财',ssport:'体'};
+for(const [id,name] of Object.entries(sources)) $('media').add(new Option(name,id));
 let model, selected='', offset=0, showingSaved=false, limit=20, saved=[], day=localDay();
 const pressed = (el,yes) => el.setAttribute('aria-pressed',String(yes));
 const key = 'daily-press-bookmarks-v1';
-function safe(item){
-  try {
-    const url = new URL(item.url);
-    return Object.hasOwn(sources,item.src) && url.protocol==='https:' && allowed.includes(url.hostname)
-        && typeof item.title==='string' && /^\d{4}-\d\d-\d\d$/.test(item.date);
-  } catch {return false}
-}
 function theme(dark){
   document.documentElement.classList.toggle('dark',dark);
   $('theme').querySelector('use').setAttribute('href',dark?'#sun':'#moon');
@@ -65,14 +57,17 @@ function story(item,card=false){
   time.title=item.date+' '+(item.time||'来源仅提供日期');
   if(card){
     const image=element('img','art');
-    image.src=item.src+'.svg';
+    image.src=({it:'it',bbc:'bbc',wsj:'wsj',cns:'cns'})[item.src]+'.svg';
     image.alt='';
     const meta=element('div','meta');
     meta.append(source(item.src),time);
     el.append(image,btn,meta,link);
   }else{
     link.insertAdjacentHTML('beforeend','<svg aria-hidden="true"><use href="#arrow"/></svg>');
-    el.append(time,source(item.src),link,btn);
+    const category=selected||tags(item)[0]||'';
+    const label=element('span','topic',topics[category]&&category?topics[category]:'综合');
+    label.dataset.kind=category;
+    el.append(time,source(item.src),label,link,btn);
   }
   return el;
 }
@@ -86,59 +81,89 @@ function render(){
   pressed($('yesterday'),offset);
   pressed($('saved'),showingSaved);
   const all=showingSaved?saved:(model?.items||[]).filter(i=>i.date===date);
-  const top=showingSaved?[]:Object.keys(sources).map(id=>all.find(i=>i.src===id)).filter(Boolean).slice(0,3);
+  const top=showingSaved?[]:['wsj','bbc','it','cns'].map(id=>
+    all.find(i=>i.src===id && /[\u4E00-\u9FFF]/.test(i.title))||all.find(i=>i.src===id)
+  ).filter(Boolean).slice(0,3);
   $('featured').replaceChildren(...top.map(i=>story(i,true)));
   $('featured').hidden=!top.length;
   const term=$('search').value.trim().toLowerCase();
-  const matches=all.filter(i=>i.title.toLowerCase().includes(term));
+  const media=$('media').value;
+  const matches=all.filter(i=>(!media||media===i.src)&&i.title.toLowerCase().includes(term));
+  const groups=new Map(matches.map(i=>[i,tags(i)]));
   $('filters').replaceChildren();
-  for(const [id,name] of Object.entries({'':'全部',...sources})){
+  for(const [id,name] of Object.entries(topics)){
     const btn=element('button','',name);
-    btn.append(element('small','',String(matches.filter(i=>!id||id===i.src).length)));
+    btn.append(element('small','',String(matches.filter(i=>!id||groups.get(i).includes(id)).length)));
     pressed(btn,selected===id);
     btn.onclick=()=>{selected=id;limit=20;render()};
     $('filters').append(btn);
   }
-  const filtered=matches.filter(i=>!selected||i.src===selected);
+  const filtered=matches.filter(i=>!selected||groups.get(i).includes(selected));
   const list=$('list');
   list.replaceChildren(...filtered.slice(0,limit).map(i=>story(i)));
   if(!filtered.length){
-    let msg=term?'没有找到相关标题，试试其他关键词。':selected?'该来源暂无对应报道。':showingSaved?'点击新闻旁的书签，即可收藏到这里。':offset?'暂无昨天的报道。':'今日报道尚未收录，可先查看昨天的新闻。';
+    let msg=term?'没有找到相关标题，试试其他关键词。':(selected||media)?'当前分类和来源下暂无报道，试试其他筛选条件。':showingSaved?'点击新闻旁的书签，即可收藏到这里。':offset?'暂无昨天的报道。':'今日报道尚未收录，可先查看昨天的新闻。';
     list.append(element('p','empty',msg));
   }
   $('more').hidden=limit>=filtered.length;
 }
 function reset(){
-  limit=20; selected=''; $('search').value='';render();
+  limit=20; selected=''; $('media').value=''; $('search').value='';render();
 }
 $('today').onclick=()=>{offset=0;reset()};
 $('yesterday').onclick=()=>{offset=1;reset()};
 $('saved').onclick=()=>{showingSaved=!showingSaved;reset()};
+$('media').onchange=()=>{limit=20;render()};
 $('search').oninput=()=>{limit=20;render()};
 $('more').onclick=()=>{limit+=20;render()};
-async function refresh(){
-  try{
-    const res=await fetch('./data.json',{cache:'no-cache'});
-    if(!res.ok) throw Error('fetch');
-    const data=await res.json();
-    data.items=data.items.filter(safe);
-    const stale=Date.now()-Date.parse(data.updated)>5400000;
-    $('status').classList.toggle('stale',stale);
-    $('status').textContent=(data.updated.startsWith(localDay())?'':data.updated.slice(5,10)+' ')+data.updated.slice(11,16)+' 更新';
-    const issues=data.unavailable||[];
-    const failed=Object.keys(sources).filter(id=>issues.includes(id)&&
-      (id!=='wsj'||issues.includes('english'))&&(id!=='cn'||issues.includes('world')));
-    $('notice').textContent=stale?'最近一次更新已超过 90 分钟，请留意报道日期。':failed.length?failed.map(id=>sources[id]).join('、')+' 暂时未能更新。':'';
-    const changed=data.updated!==model?.updated||localDay()!==day;
-    model=data;
-    if(changed)render();
-  }catch{
-    $('status').textContent='更新失败';$('status').classList.add('stale');
-    $('notice').textContent='暂时无法获取新报道，请稍后重试，或从页底前往媒体网站。';
+let lastCheck=0, snapshot, direct=[], lastSignature='';
+function updateStories(){
+  const items=merge([...(snapshot?.items||[]),...direct]);
+  const signature=JSON.stringify(items);
+  if(signature!==lastSignature||day!==localDay()){
+    model={items};
+    lastSignature=signature;
     render();
   }
 }
+async function refresh(){
+  const button=$('refresh');
+  if(button.disabled)return;
+  button.disabled=true;
+  lastCheck=Date.now();
+  const remote=read('./data.json?t='+Math.floor(lastCheck/60000)).then(data=>{
+    if(!Array.isArray(data.items)||!Number.isFinite(Date.parse(data.updated)))throw Error('Bad index');
+    if(!snapshot||Date.parse(data.updated)>=Date.parse(snapshot.updated))snapshot=data;
+    updateStories();
+  });
+  const streams=feeds.map(async ([url,src,topic])=>parseFeed(await read(url,true),src,topic));
+  const [index,...results]=await Promise.allSettled([remote,...streams]);
+  try{
+    const live=results.filter(r=>r.status==='fulfilled');
+    direct=merge([...live.flatMap(r=>r.value),...direct]);
+    updateStories();
+    const issues=snapshot?.unavailable||[];
+    const failed=Object.keys(sources).filter(id=>issues.includes(id)&&(id!=='wsj'||issues.includes('english')));
+    const stale=!snapshot||Date.now()-Date.parse(snapshot.updated)>30*60000;
+    const offline=index.status==='rejected'&&!live.length;
+    const stamp=beijing().slice(11,16);
+    $('status').textContent=offline?'更新失败':stamp+' 已检查';
+    $('status').classList.toggle('stale',stale||offline||live.length<feeds.length);
+    button.title='立即检查更新 · 后台索引 '+(snapshot?.updated?.slice(0,16).replace('T',' ')||'暂无')+
+      ' · 直连订阅 '+live.length+'/'+feeds.length+' · 北京时间';
+    $('notice').textContent=offline?'无法获取更新，已保留加载过的新闻。':index.status==='rejected'?
+      '后台索引暂不可用，目前显示已加载的报道和直连快讯。':stale?
+      '后台索引超过 30 分钟未更新，直连订阅仍会单独检查。':failed.length?
+      failed.map(id=>sources[id]).join('、')+' 暂时未能更新。':'';
+  }finally{button.disabled=false}
+}
+$('refresh').onclick=refresh;
 refresh();
-setInterval(refresh,300000);
-setInterval(()=>{if(day!==localDay())render()},15000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&localDay()!==day){render();refresh()}});
+setInterval(()=>{if(!document.hidden)return refresh()},60000);
+setInterval(()=>{if(day!==localDay())render()},5000);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return;
+  if(day!==localDay())render();
+  if(Date.now()-lastCheck>15000)refresh();
+});
+window.addEventListener('online',refresh);

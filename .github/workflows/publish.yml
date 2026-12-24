@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['site/**', 'build.py']
+    paths: ['site/**', 'build.py', '.github/workflows/publish.yml']
   schedule:
-    - cron: '11,41 * * * *'
+    - cron: '2-59/5 * * * *'
 
 permissions:
   contents: read
